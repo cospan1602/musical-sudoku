@@ -110,8 +110,8 @@ class Dancer {
 // if it can't load, the javascript version below does the job.
 let wasm = null;
 try {
-  const mod = await import('../wasm/sudoku_dlx.js?v=22');
-  const url = new URL('../wasm/sudoku_dlx_bg.wasm?v=22', import.meta.url);
+  const mod = await import('../wasm/sudoku_dlx.js?v=23');
+  const url = new URL('../wasm/sudoku_dlx_bg.wasm?v=23', import.meta.url);
   if (url.protocol === 'file:') {
     const { readFile } = await import('node:fs/promises');
     mod.initSync({ module: await readFile(url) });

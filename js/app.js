@@ -1,6 +1,6 @@
-import { geometry, candidateMask, candidates, conflicts, isSolved, popcount } from './sudoku.js?v=22';
-import { nextPlacement, TECHNIQUES } from './solvers/logic.js?v=22';
-import { Audio, SYMBOLS, INSTRUMENTS } from './audio.js?v=22';
+import { geometry, candidateMask, candidates, conflicts, isSolved, popcount } from './sudoku.js?v=23';
+import { nextPlacement, TECHNIQUES } from './solvers/logic.js?v=23';
+import { Audio, SYMBOLS, INSTRUMENTS } from './audio.js?v=23';
 
 const SAVE_KEY = 'musical-sudoku-v3';
 const $ = (id) => document.getElementById(id);
@@ -39,7 +39,7 @@ const settings = {
   instrument: 'piano',
   key: 'C',
   volume: 70,
-  dark: false,
+  dark: null, // null follows the system setting until the player picks one
   timer: true,
   sound: true,
   walkthrough: false, // seen the Learn walkthrough already
@@ -155,7 +155,7 @@ const jobs = new Map();
 function makePuzzle(n, difficulty) {
   if (!worker && typeof Worker !== 'undefined') {
     try {
-      worker = new Worker(new URL('./worker.js?v=22', import.meta.url), { type: 'module' });
+      worker = new Worker(new URL('./worker.js?v=23', import.meta.url), { type: 'module' });
       worker.onmessage = (e) => { jobs.get(e.data.id)?.(e.data.result); jobs.delete(e.data.id); };
       worker.onerror = () => { worker = false; };
     } catch { worker = false; }
@@ -164,7 +164,7 @@ function makePuzzle(n, difficulty) {
     const id = ++jobId;
     return new Promise((res) => { jobs.set(id, res); worker.postMessage({ id, n, difficulty }); });
   }
-  return import('./generator.js?v=22').then((m) => m.generate(n, difficulty));
+  return import('./generator.js?v=23').then((m) => m.generate(n, difficulty));
 }
 
 async function newGame() {
@@ -771,6 +771,9 @@ setInterval(() => {
 
 // ---------- settings ----------
 
+const systemDark = matchMedia('(prefers-color-scheme: dark)');
+systemDark.addEventListener('change', () => { if (settings.dark === null) applySettings(); });
+
 function applySettings() {
   if (!INSTRUMENTS[settings.instrument]) settings.instrument = 'piano';
   if (!MODES[settings.difficulty] || settings.difficulty === 'tutorial') settings.difficulty = 'easy';
@@ -783,7 +786,7 @@ function applySettings() {
   }
   audio.setVolume(settings.volume / 100);
   audio.setMuted(!settings.sound);
-  document.documentElement.dataset.theme = settings.dark ? 'ink' : 'paper';
+  document.documentElement.dataset.theme = settings.dark === null ? 'auto' : settings.dark ? 'ink' : 'paper';
   document.documentElement.dataset.size = 'm';
   $('instrument').value = settings.instrument;
   $('walkthroughBtn').hidden = !settings.walkthrough;
@@ -791,6 +794,7 @@ function applySettings() {
     for (const b of seg.children) b.setAttribute('aria-pressed', String(b.dataset.value === settings[seg.dataset.setting]));
   });
   document.querySelectorAll('[data-toggle]').forEach((t) => { t.checked = settings[t.dataset.toggle]; });
+  $('settings').querySelector('[data-toggle="dark"]').checked = settings.dark ?? systemDark.matches;
   $('volume').value = settings.volume;
 }
 
@@ -813,7 +817,11 @@ document.querySelectorAll('.seg').forEach((seg) => {
   });
 });
 document.querySelectorAll('[data-toggle]').forEach((t) => {
-  t.addEventListener('change', () => { settings[t.dataset.toggle] = t.checked; changed(); });
+  t.addEventListener('change', () => {
+    settings[t.dataset.toggle] = t.checked;
+    if (t.dataset.toggle === 'dark') settings.darkPicked = true;
+    changed();
+  });
 });
 $('instrument').addEventListener('change', (e) => { settings.instrument = e.target.value; changed(); audio.preview(); });
 $('volume').addEventListener('input', (e) => { settings.volume = Number(e.target.value); changed(); });
@@ -965,6 +973,8 @@ $('startLearn').addEventListener('click', () => { $('start').close(); startLearn
 drawLegend();
 const saved = load();
 if (saved?.settings) Object.assign(settings, saved.settings);
+// older saves stored dark: false by default, which hid the system dark mode
+if (saved?.settings && !saved.settings.darkPicked && settings.dark === false) settings.dark = null;
 applySettings();
 audio.load(); // start fetching the instrument right away so the first tap has real sound
 if (!saved) {

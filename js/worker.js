@@ -1,5 +1,5 @@
 // builds puzzles off the main thread so the page never freezes while a hard one is made
-import { generate } from './generator.js?v=22';
+import { generate } from './generator.js?v=23';
 
 self.onmessage = (e) => {
   const { id, n, difficulty } = e.data;
