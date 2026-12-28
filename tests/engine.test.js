@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { geometry, conflicts, isSolved, candidateMask } from '../js/sudoku.js';
-import { dlxSolve } from '../js/solvers/dlx.js';
+import { dlxSolve, usingWasm } from '../js/solvers/dlx.js';
 import { btSolve, randomFullGrid } from '../js/solvers/backtrack.js';
 import { logicSolve, nextPlacement, initCandidates } from '../js/solvers/logic.js';
 import { generate, LEVELS } from '../js/generator.js';
@@ -122,6 +122,26 @@ test('generated puzzles: unique, match their solution, symmetric, right level', 
         const spec = LEVELS[n][level];
         assert.ok(r.tier >= spec.tiers[0] && r.tier <= spec.tiers[1], `${n} ${level} tier ${r.tier}`);
         assert.ok(r.clues >= spec.clues[0] && r.clues <= spec.clues[1], `${n} ${level} clues ${r.clues}`);
+      }
+    }
+  }
+});
+
+test('dlx: the rust/webassembly solver agrees with the javascript one', () => {
+  assert.ok(usingWasm(), 'js/wasm/sudoku_dlx_bg.wasm did not load');
+  const rng = seeded(11);
+  for (const n of [4, 6, 9]) {
+    const g = geometry(n);
+    for (let k = 0; k < 15; k++) {
+      const grid = randomFullGrid(g, rng);
+      // knock out a random share of cells, from nearly full to nearly empty
+      const holes = rng();
+      for (let i = 0; i < g.total; i++) if (rng() < holes) grid[i] = 0;
+      for (const limit of [1, 2, 10]) {
+        const js = dlxSolve(g, grid, limit, { js: true });
+        const rs = dlxSolve(g, grid, limit);
+        assert.equal(rs.count, js.count);
+        assert.deepEqual(rs.solution, js.solution);
       }
     }
   }
