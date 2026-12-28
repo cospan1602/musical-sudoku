@@ -105,9 +105,34 @@ class Dancer {
   }
 }
 
+// the same solver compiled from rust (rust/dlx) to webassembly. it is several times
+// faster, which matters because the generator calls this for every symbol it removes.
+// if it can't load, the javascript version below does the job.
+let wasm = null;
+try {
+  const mod = await import('../wasm/sudoku_dlx.js?v=22');
+  const url = new URL('../wasm/sudoku_dlx_bg.wasm?v=22', import.meta.url);
+  if (url.protocol === 'file:') {
+    const { readFile } = await import('node:fs/promises');
+    mod.initSync({ module: await readFile(url) });
+  } else {
+    await mod.default({ module_or_path: url });
+  }
+  wasm = mod;
+} catch {
+  wasm = null;
+}
+
+export const usingWasm = () => wasm !== null;
+
 // returns { count, solution } where count stops at limit
-export function dlxSolve(geo, grid, limit = 2) {
+export function dlxSolve(geo, grid, limit = 2, { js = false } = {}) {
   const { n, total } = geo;
+  if (wasm && !js) {
+    const out = new Uint8Array(total);
+    const count = wasm.solve_into(n, Uint8Array.from(grid), limit, out);
+    return { count, solution: count > 0 ? Array.from(out) : null };
+  }
   const dancer = new Dancer(4 * total, total * n * 4);
   for (let i = 0; i < total; i++) {
     const r = geo.rowOf(i), c = geo.colOf(i), b = geo.boxOf(i);
@@ -126,4 +151,7 @@ export function dlxSolve(geo, grid, limit = 2) {
   return { count, solution };
 }
 
-export const dlxCount = (geo, grid, limit = 2) => dlxSolve(geo, grid, limit).count;
+export function dlxCount(geo, grid, limit = 2) {
+  if (wasm) return wasm.count(geo.n, Uint8Array.from(grid), limit);
+  return dlxSolve(geo, grid, limit, { js: true }).count;
+}

@@ -22,6 +22,18 @@ Three solvers that check each other, in [`js/solvers/`](js/solvers/).
 | 2 | **Bitmask backtracking** | Builds random full grids and double-checks #1 |
 | 3 | **Logic solver** | Solves like a person, grades difficulty, powers hints |
 
+Dancing Links also has a Rust version in [`rust/dlx/`](rust/dlx/), compiled to
+WebAssembly in `js/wasm/` and used when the browser can load it (the generator
+calls it for every symbol it removes). The compiled files are committed, so the
+site still needs no build step. After changing the Rust code, rebuild them with:
+
+```bash
+cd rust/dlx
+cargo test
+cargo build --release --target wasm32-unknown-unknown
+wasm-bindgen --target web --no-typescript --out-dir ../../js/wasm target/wasm32-unknown-unknown/release/sudoku_dlx.wasm
+```
+
 ### How a puzzle is made
 
 1. Build a random full grid (#2)
