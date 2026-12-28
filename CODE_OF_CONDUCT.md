@@ -7,4 +7,4 @@ Keep it kind.
 - No harassment, insults or hate of any kind
 - Assume good intent
 
-If something isn't okay, open an issue or contact the maintainer, [@anaya33](https://github.com/anaya33).
+If something isn't okay, open an issue or contact the maintainer, [@cospan1602](https://github.com/cospan1602).
